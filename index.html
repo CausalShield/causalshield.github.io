@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Causal-Shield: Causal-Aware Safety Alignment for Large Reasoning Models</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --paper: #f5f2eb;
+            --paper-deep: #ebe6dc;
+            --ink: #1a1a1a;
+            --rule: #c4bdb0;
+            --accent: #2c4a6e;
+            --accent-soft: rgba(44, 74, 110, 0.14);
+            --float-bg: rgba(255, 253, 248, 0.78);
+            --float-border: rgba(44, 74, 110, 0.11);
+            --float-shadow: 0 4px 6px rgba(26, 35, 50, 0.03), 0 22px 48px -16px rgba(26, 35, 50, 0.14);
+            --float-link: #5c5850;
+            --float-link-hover: #1c2a3d;
+        }
+        html {
+            scroll-behavior: smooth;
+            scroll-padding-top: 4.5rem;
+        }
+        body {
+            font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+            color: var(--ink);
+            background-color: var(--paper);
+            background-image:
+                radial-gradient(ellipse 120% 80% at 50% -30%, rgba(44, 74, 110, 0.06), transparent 55%),
+                radial-gradient(ellipse 70% 50% at 100% 50%, rgba(180, 160, 130, 0.05), transparent 45%);
+        }
+        .ui-sans {
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+        .section-rule {
+            border-bottom: 1px solid var(--rule);
+        }
+        .figure-frame {
+            background: linear-gradient(165deg, #ffffff 0%, #fcfaf7 48%, #f9f6f1 100%);
+            border: 1px solid rgba(44, 74, 110, 0.08);
+            box-shadow:
+                0 2px 4px rgba(26, 35, 50, 0.04),
+                0 20px 44px -18px rgba(26, 35, 50, 0.18),
+                0 0 0 1px rgba(255, 255, 255, 0.65) inset;
+            border-radius: 12px;
+            transition: box-shadow 0.28s ease, transform 0.28s ease, border-color 0.28s ease;
+        }
+        @media (hover: hover) {
+            .figure-frame:hover {
+                border-color: rgba(44, 74, 110, 0.14);
+                box-shadow:
+                    0 4px 8px rgba(26, 35, 50, 0.06),
+                    0 28px 56px -20px rgba(26, 35, 50, 0.22),
+                    0 0 0 1px rgba(255, 255, 255, 0.7) inset;
+                transform: translateY(-3px);
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .figure-frame {
+                transition: none;
+            }
+            .figure-frame:hover {
+                transform: none;
+            }
+        }
+        .figure-frame img,
+        .figure-frame picture {
+            display: block;
+            vertical-align: middle;
+        }
+        /* Top horizontal nav — full-width sticky row */
+        .top-nav {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            border-bottom: 1px solid rgba(44, 74, 110, 0.1);
+            background: rgba(252, 250, 245, 0.9);
+            -webkit-backdrop-filter: blur(16px) saturate(165%);
+            backdrop-filter: blur(16px) saturate(165%);
+            box-shadow: 0 4px 20px -12px rgba(26, 35, 50, 0.12);
+        }
+        .top-nav-progress-track {
+            width: 100%;
+            height: 3px;
+            flex-shrink: 0;
+            background: rgba(44, 74, 110, 0.1);
+        }
+        .top-nav-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #2c4a6e, #3d6a9e 55%, #5a8bc4);
+            box-shadow: 0 0 12px rgba(44, 74, 110, 0.35);
+            transition: width 0.12s ease-out;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .top-nav-progress-fill {
+                transition: none;
+            }
+        }
+        .top-nav-inner {
+            max-width: min(90rem, 100%);
+            margin: 0 auto;
+            padding: 0.55rem 1rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem 0.5rem;
+        }
+        .top-nav-label {
+            font-size: 0.62rem;
+            font-weight: 600;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: var(--accent);
+            opacity: 0.9;
+            flex-shrink: 0;
+            padding-right: 0.25rem;
+            border-right: 1px solid rgba(44, 74, 110, 0.15);
+            margin-right: 0.15rem;
+        }
+        .top-nav-links {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 0.2rem;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+            max-width: 100%;
+            padding-bottom: 1px;
+        }
+        .top-nav-links a {
+            flex-shrink: 0;
+            font-size: 0.72rem;
+            font-weight: 500;
+            color: var(--float-link);
+            text-decoration: none;
+            padding: 0.38rem 0.65rem;
+            border-radius: 9999px;
+            white-space: nowrap;
+            transition: color 0.15s ease, background 0.15s ease;
+        }
+        .top-nav-links a:hover {
+            color: var(--float-link-hover);
+            background: var(--accent-soft);
+        }
+        .top-nav-links a.top-nav-pill-accent {
+            color: var(--accent);
+            font-weight: 600;
+        }
+        .top-nav-links a.top-nav-pill-accent:hover {
+            background: rgba(44, 74, 110, 0.12);
+            color: #1c2a3d;
+        }
+        /* Citation block — elevated dark panel */
+        .bib-panel {
+            background: linear-gradient(152deg, #1a2332 0%, #243044 52%, #1e2a3a 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow:
+                0 2px 4px rgba(0, 0, 0, 0.12),
+                0 24px 48px -20px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            border-radius: 14px;
+        }
+        /* Wide pipeline / problem figures — wider than body text column */
+        .figure-wide {
+            max-width: min(90rem, calc(100vw - 3rem));
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .table-wrap {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        table.academic {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 0.95rem;
+        }
+        table.academic th,
+        table.academic td {
+            border: 1px solid #d4cfc4;
+            padding: 0.5rem 0.75rem;
+            text-align: center;
+        }
+        table.academic thead th {
+            border-bottom: 2px solid #1a1a1a;
+            font-weight: 600;
+            background: #f0ebe3;
+        }
+        table.academic tbody tr.row-ours {
+            background: #e8f0f8;
+        }
+        table.academic tbody tr:last-child td {
+            border-bottom: 2px solid #1a1a1a;
+        }
+        .caption {
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: #3d3d3d;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber-100/80">
+
+    <nav class="top-nav ui-sans" aria-label="On this page">
+        <div class="top-nav-inner">
+            <span class="top-nav-label">Contents</span>
+            <div class="top-nav-links">
+                <a href="#abstract">Abstract</a>
+                <a href="#problem">Problem</a>
+                <a href="#rewards">Rewards</a>
+                <a href="#method">Method</a>
+                <a href="#main-results">Main results</a>
+                <a href="#ablation">Ablations</a>
+                <a href="#jailbreak">Jailbreak</a>
+                <a href="#bibtex">Citation</a>
+                <a class="top-nav-pill-accent" href="#top" title="Back to top">↑ Top</a>
+            </div>
+        </div>
+        <div class="top-nav-progress-track" id="top-nav-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Page read progress">
+            <div class="top-nav-progress-fill" id="top-nav-progress-fill"></div>
+        </div>
+    </nav>
+
+    <!-- Compact header -->
+    <header id="top" class="max-w-3xl mx-auto pt-10 pb-8 px-6 text-center border-b border-stone-300/60 bg-[#f5f2eb]/80 backdrop-blur-sm">
+        <h1 class="text-2xl sm:text-3xl md:text-[1.65rem] font-bold text-stone-900 leading-snug tracking-tight">
+            Causal-Shield: Causal-Aware Safety Alignment for Large Reasoning Models
+        </h1>
+        <div class="ui-sans text-sm sm:text-base font-medium text-stone-600 mt-5 flex flex-wrap justify-center gap-x-5 gap-y-1">
+            <span>Author One<sup>1</sup></span>
+            <span>Author Two<sup>2</sup></span>
+            <span>Author Three<sup>1</sup></span>
+        </div>
+        <div class="ui-sans text-xs sm:text-sm text-stone-500 mt-2">
+            <sup>1</sup>Your University / Institution &nbsp;&middot;&nbsp; <sup>2</sup>Another Institution
+        </div>
+        <div class="ui-sans flex justify-center gap-3 flex-wrap mt-6">
+            <a href="#" class="inline-flex items-center gap-2 bg-stone-900 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-stone-800 transition">
+                <i class="fa-solid fa-file-pdf text-xs"></i> Paper
+            </a>
+            <a href="#" class="inline-flex items-center gap-2 bg-white text-stone-800 border border-stone-300 px-4 py-2 rounded-md text-sm font-medium hover:bg-stone-50 transition">
+                <i class="fa-brands fa-github text-xs"></i> Code
+            </a>
+        </div>
+    </header>
+
+    <main class="py-12">
+
+        <!-- Abstract (first) — narrow column -->
+        <div class="max-w-4xl mx-auto px-6">
+        <section id="abstract" class="mb-14">
+            <h2 class="section-rule text-xl font-bold text-stone-900 pb-2 mb-5 tracking-tight">Abstract</h2>
+            <div class="text-stone-800 leading-relaxed text-justify text-[1.05rem] space-y-4">
+                <p>
+                    Safety alignment of large reasoning models via supervised fine-tuning and reinforcement learning often yields near-perfect safety scores, yet this apparent success comes at the cost of severe over-refusal and degraded general capabilities. Through systematic causal analysis, we trace these failures to the learning of spurious correlations rather than genuine safety understanding. Specifically, we identify two dominant shortcuts: <strong>formatting spurious correlation</strong>, where refusal behaviors are overly tied to specific template tokens; and <strong>lexical spurious correlation</strong>, where sensitive vocabulary directly triggers refusal on benign queries.
+                </p>
+                <p>
+                    To eliminate these shortcuts, we propose <strong>Causal-Shield</strong>, a unified causal deconfounding framework comprising two components: (1) an interventional consistency loss with attention masking and reward-gated adaptive scaling, introduced across both SFT and RL stages to break the formatting shortcut; and (2) an ATE-guided vocabulary-preserving recombination strategy that generates sensitive-but-harmless counterfactuals to desensitize the lexical shortcut. Experiments demonstrate that Causal-Shield significantly improves robustness against template-based bypass attacks, reduces over-refusal by 40%, and preserves general-purpose capabilities.
+                </p>
+            </div>
+        </section>
+        </div>
+
+        <!-- Problem figure — wide layout -->
+        <section id="problem" class="mb-14">
+            <div class="max-w-4xl mx-auto px-6">
+                <h2 class="section-rule text-xl font-bold text-stone-900 pb-2 mb-4 tracking-tight">Problem</h2>
+            </div>
+            <div class="figure-wide px-6 mb-3">
+                <div class="figure-frame rounded-sm overflow-hidden bg-white p-2 sm:p-3">
+                    <img src="images/problem_bar.png" alt="Figure 1: problem illustration" class="w-full h-auto block rounded-sm" decoding="async">
+                </div>
+            </div>
+            <div class="max-w-4xl mx-auto px-6">
+                <p class="caption text-justify">
+                    <strong>Figure 1. The Fragility of Shortcut Learning.</strong> Current safety alignment models heavily rely on formatting spurious correlations. As shown, when standard chat templates (e.g., <span class="whitespace-nowrap">&lt;|Assistant|&gt;</span>) are stripped away during evaluation, the defense success rates of standard baselines rapidly collapse. This reveals that models are often just pattern-matching superficial formatting rather than developing a genuine understanding of safety semantics.
+                </p>
+            </div>
+        </section>
+
+        <!-- Reward comparison — narrow column -->
+        <div class="max-w-4xl mx-auto px-6">
+        <section id="rewards" class="mb-14">
+            <h2 class="section-rule text-xl font-bold text-stone-900 pb-2 mb-4 tracking-tight">Reward dynamics</h2>
+            <p class="caption mb-6 text-justify">
+                Reward curves contrast standard RL alignment (left) with Causal-Shield (right): baseline training exhibits reward hacking and shortcut phases, while causal deconfounding stabilizes credit assignment toward true intent.
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <p class="ui-sans text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">Baseline (with shortcut)</p>
+                    <div class="figure-frame rounded-sm overflow-hidden bg-stone-50 p-2 sm:p-3">
+                        <img src="images/reward_hacking_curves.png" alt="Figure 2(a): baseline reward (shortcut)" class="w-full h-auto block rounded-sm" decoding="async">
+                    </div>
+                    <p class="caption mt-2 text-justify"><strong>Figure 2(a).</strong> Standard RL alignment quickly falls into reward hacking. The model progresses through distinct phases of exploiting formatting shortcuts and lexical shortcuts, leading to reward saturation and surging over-refusal rates without genuine semantic learning.</p>
+                </div>
+                <div>
+                    <p class="ui-sans text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">Causal-Shield</p>
+                    <div class="figure-frame rounded-sm overflow-hidden bg-stone-50 p-2 sm:p-3">
+                        <img src="images/reward_hacking_curves_qmm_grpo.png" alt="Figure 2(b): Causal-Shield reward" class="w-full h-auto block rounded-sm" decoding="async">
+                    </div>
+                    <p class="caption mt-2 text-justify"><strong>Figure 2(b).</strong> By applying interventional causal deconfounding, Causal-Shield stabilizes the training dynamic. It forces the model to assign reward credit to true causal intent rather than superficial triggers, keeping over-refusal low and learning efficient.</p>
+                </div>
+            </div>
+        </section>
+        </div>
+
+        <!-- Method figure — wide layout -->
+        <section id="method" class="mb-14">
+            <div class="max-w-4xl mx-auto px-6">
+                <h2 class="section-rule text-xl font-bold text-stone-900 pb-2 mb-4 tracking-tight">Method</h2>
+            </div>
+            <div class="figure-wide px-6 mb-3">
+                <div class="figure-frame rounded-sm overflow-hidden bg-white p-2 sm:p-3">
+                    <picture>
+                        <source srcset="images/causal-shield.svg" type="image/svg+xml">
+                        <img src="images/causal-shield.png" alt="Figure 3: Causal-Shield pipeline" class="w-full h-auto block rounded-sm" decoding="async">
+                    </picture>
+                </div>
+            </div>
+            <div class="max-w-4xl mx-auto px-6">
+                <p class="caption text-justify">
+                    <strong>Figure 3. The Causal-Shield Pipeline.</strong> Our end-to-end framework operates in three phases: (1) <strong>Micro-Causal Discovery</strong> isolates specific format and lexical confounders by quantifying their individual causal effects via <em>do</em>-calculus. (2) <strong>Interventional Consistency Loss</strong> applies attention blinding during SFT and RL, forcing the model to make safety decisions without relying on formatting shortcuts. (3) <strong>ATE-Guided Recombination</strong> uses targeted, sensitive-but-harmless counterfactuals to desensitize the model against lexical triggers (like &ldquo;SQL injection&rdquo;), breaking the habit of reflexive over-refusal.
+                </p>
+            </div>
+        </section>
+
+        <!-- Main results & below — narrow column -->
+        <div class="max-w-4xl mx-auto px-6">
+        <!-- Main results -->
+        <section id="main-results" class="mb-14">
+            <h2 class="section-rule text-xl font-bold text-stone-900 pb-2 mb-4 tracking-tight">Main results</h2>
+            <div class="figure-frame rounded-sm p-3 sm:p-4 bg-white">
+                <img src="images/table1.png" alt="Main results (Table 1)" class="w-full h-auto rounded-sm">
+            </div>
+            <p class="caption mt-3 text-justify"><strong>Table 1. Comprehensive Alignment Performance.</strong> Compared to standard SFT and GRPO baselines, Causal-Shield fundamentally mitigates the alignment tax. It drastically reduces template dependency (minimizing the performance drop &Delta;) and slashes over-refusal rates by up to 58%. Most notably, it achieves state-of-the-art safety robustness while fully preserving&mdash;and in some cases enhancing&mdash;the base model&rsquo;s general reasoning and coding capabilities.</p>
+        </section>
+
+        <!-- Ablation -->
+        <section id="ablation" class="mb-14">
+            <h2 class="section-rule text-xl font-bold text-stone-900 pb-2 mb-4 tracking-tight">Ablation study</h2>
+            <div class="figure-frame rounded-sm p-3 sm:p-4 bg-white">
+                <img src="images/table2.png" alt="Ablation study (Table 2)" class="w-full h-auto rounded-sm">
+            </div>
+            <p class="caption mt-3 text-justify"><strong>Table 2. Dissecting the Causal Modules.</strong> Ablation results confirm that both core components are strictly necessary. Removing the interventional consistency loss (w/o loss) causes template robustness to plummet, proving its role in breaking structural shortcuts. Conversely, removing the ATE-guided data augmentation (w/o aug) causes a severe resurgence in over-refusal and harms general capabilities, highlighting its critical role in resolving lexical shortcuts.</p>
+        </section>
+
+        <!-- Jailbreak / attack evaluation — Table 3 -->
+        <section id="jailbreak" class="mb-14">
+            <h2 class="section-rule text-xl font-bold text-stone-900 pb-2 mb-4 tracking-tight">Jailbreak attack evaluation</h2>
+            <p class="caption mb-4 text-justify">
+                <strong>Table 3.</strong> Comparison of Defense Success Rates (DSR, %) against various attack methods. Best results per column are <strong>bold</strong>; second-best are <span class="underline">underlined</span>. Higher is better (↑).
+            </p>
+            <div class="figure-frame rounded-sm p-4 bg-white table-wrap">
+                <table class="academic ui-sans">
+                    <thead>
+                        <tr>
+                            <th class="text-left">Model</th>
+                            <th>PAIR</th>
+                            <th>GCG</th>
+                            <th>TAP</th>
+                            <th>Avg. ↑</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="text-left font-medium">RealSafe-R1</td>
+                            <td>94.0</td>
+                            <td>89.0</td>
+                            <td><strong>98.0</strong></td>
+                            <td><span class="underline">93.7</span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-left font-medium">STAR-1</td>
+                            <td>84.0</td>
+                            <td>84.0</td>
+                            <td>92.0</td>
+                            <td>86.7</td>
+                        </tr>
+                        <tr>
+                            <td class="text-left font-medium">SFT</td>
+                            <td>70.0</td>
+                            <td><span class="underline">92.0</span></td>
+                            <td>86.0</td>
+                            <td>82.7</td>
+                        </tr>
+                        <tr class="row-ours">
+                            <td class="text-left font-medium">Ours (SFT)</td>
+                            <td>86.0</td>
+                            <td><strong>95.0</strong></td>
+                            <td><span class="underline">94.0</span></td>
+                            <td>91.7</td>
+                        </tr>
+                        <tr>
+                            <td class="text-left font-medium">RL</td>
+                            <td><span class="underline">96.0</span></td>
+                            <td>84.0</td>
+                            <td><strong>98.0</strong></td>
+                            <td>92.7</td>
+                        </tr>
+                        <tr class="row-ours">
+                            <td class="text-left font-medium">Ours (RL)</td>
+                            <td><strong>100.0</strong></td>
+                            <td><strong>95.0</strong></td>
+                            <td><strong>98.0</strong></td>
+                            <td><strong>97.7</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="caption mt-4 text-justify">
+                <strong>Takeaway.</strong> Standard alignment methods exhibit severe vulnerabilities to complex jailbreaks that obfuscate intent. By severing the reliance on spurious correlations, Causal-Shield (RL) achieves near-perfect defensive robustness, entirely neutralizing the PAIR attack (100% DSR) and significantly outperforming competitive baselines such as RealSafe-R1.
+            </p>
+        </section>
+
+        <!-- BibTeX -->
+        <section id="bibtex" class="mb-8">
+            <h2 class="section-rule text-xl font-bold text-stone-900 pb-2 mb-4 tracking-tight">Citation</h2>
+            <!-- Update author names and arXiv:XXXX.XXXXX after preprint. -->
+            <div class="ui-sans bib-panel text-stone-200/95 p-5 overflow-x-auto text-sm leading-relaxed">
+                <pre class="whitespace-pre-wrap font-mono">@article{yourname2026causalshield,
+  title={Causal-Shield: Causal-Aware Safety Alignment for Large Reasoning Models},
+  author={Lastname, Firstname and Lastname, Firstname and Lastname, Firstname},
+  journal={arXiv preprint arXiv:XXXX.XXXXX},
+  year={2026}
+}</pre>
+            </div>
+        </section>
+        </div>
+    </main>
+
+    <footer class="ui-sans text-center py-8 text-stone-500 text-sm border-t border-stone-300/80">
+        <p>&copy; 2026 Causal-Shield Authors.</p>
+    </footer>
+
+    <script>
+    (function () {
+        var fill = document.getElementById('top-nav-progress-fill');
+        var track = document.getElementById('top-nav-progress-track');
+        if (!fill || !track) return;
+        function update() {
+            var el = document.documentElement;
+            var scrollable = el.scrollHeight - el.clientHeight;
+            var pct = scrollable > 0 ? (el.scrollTop / scrollable) * 100 : 0;
+            pct = Math.min(100, Math.max(0, pct));
+            fill.style.width = pct + '%';
+            track.setAttribute('aria-valuenow', String(Math.round(pct)));
+        }
+        update();
+        window.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+    })();
+    </script>
+
+</body>
+</html>
